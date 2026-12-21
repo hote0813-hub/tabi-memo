@@ -1,0 +1,252 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#26734d">
+<title>旅行メモ</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f3;color:#26352b;font-family:sans-serif}
+header{background:#26734d;color:white;padding:22px 16px}
+header h1{margin:0;font-size:25px}
+header p{margin:6px 0 0;font-size:13px}
+main{padding:14px;max-width:650px;margin:auto}
+.panel{background:white;border-radius:13px;padding:15px;margin-bottom:14px;box-shadow:0 2px 8px #0000000c}
+h2{font-size:18px;margin:0 0 12px}
+input,select,textarea,button{font:inherit}
+input,select,textarea{width:100%;padding:11px;border:1px solid #ccd6ce;border-radius:8px;margin:5px 0 12px;background:white}
+textarea{min-height:75px;resize:vertical}
+button{border:0;border-radius:8px;padding:11px 14px;background:#26734d;color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#e8eee9;color:#315540}
+button.danger{background:#f8e8e8;color:#a33}
+button.small{padding:7px 10px;font-size:13px}
+label{font-size:13px;font-weight:bold}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.pref{padding:10px 2px;background:#e9eee9;color:#344b3a;font-size:13px}
+.pref.visited{background:#b8e2c4;color:#145b31}
+.pref.selected{outline:3px solid #26734d}
+.stats{display:flex;gap:8px;text-align:center}
+.stat{flex:1;background:#edf4ee;border-radius:9px;padding:10px 3px}
+.stat strong{display:block;font-size:23px;color:#26734d}
+.stat span{font-size:12px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.filters button{flex:1;padding:9px 5px;font-size:13px}
+.filters button.active{background:#17472f}
+.entry{border:1px solid #e0e8e1;border-radius:10px;padding:12px;margin:9px 0}
+.entry h3{margin:0 0 6px;font-size:17px}
+.entry p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.tag{font-size:12px;padding:4px 8px;border-radius:20px;background:#e8eee9}
+.tag.done{background:#c8ebd0;color:#145b31}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.actions button{font-size:12px;padding:8px}
+.muted{font-size:12px;color:#778078}
+.empty{text-align:center;color:#888;padding:20px}
+</style>
+</head>
+<body>
+<header>
+<h1>旅行メモ</h1>
+<p>47都道府県の旅の記録</p>
+</header>
+<main>
+<section class="panel">
+<h2>旅行の記録</h2>
+<div class="stats">
+<div class="stat"><strong id="visitedCount">0</strong><span>行った県</span></div>
+<div class="stat"><strong id="wishCount">0</strong><span>行きたい県</span></div>
+<div class="stat"><strong id="totalCount">0</strong><span>記録件数</span></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>都道府県一覧</h2>
+<p class="muted">緑色は訪問記録がある県。県名を押すと記録できるで。</p>
+<div class="grid" id="prefGrid"></div>
+</section>
+
+<section class="panel" id="editor">
+<h2 id="formTitle">旅行を登録する</h2>
+<label>都道府県</label>
+<select id="pref"></select>
+<label>状態</label>
+<select id="status">
+<option value="wish">行きたい</option>
+<option value="visited">行った</option>
+</select>
+<label>旅行先・場所の名前</label>
+<input id="place" placeholder="例：角島、金刀比羅宮">
+<label>日付</label>
+<input id="date" type="date">
+<label>感想・メモ</label>
+<textarea id="memo" placeholder="旅行の思い出や予定を記録"></textarea>
+<button id="saveBtn" style="width:100%">記録を保存する</button>
+<button id="cancelBtn" class="secondary" style="width:100%;margin-top:7px;display:none">編集をやめる</button>
+</section>
+
+<section class="panel">
+<h2>旅行記録一覧</h2>
+<div class="filters">
+<button class="active" data-filter="all">すべて</button>
+<button class="secondary" data-filter="visited">行った</button>
+<button class="secondary" data-filter="wish">行きたい</button>
+</div>
+<input id="search" placeholder="県名・場所を検索">
+<div id="entries"></div>
+</section>
+
+<section class="panel">
+<h2>バックアップ・復元</h2>
+<p class="muted">機種変更の前にバックアップを保存してな。</p>
+<button id="backup" style="width:100%">バックアップを保存</button>
+<label style="display:block;margin-top:14px">バックアップから復元</label>
+<input type="file" id="restoreFile" accept=".json,application/json">
+<button id="restore" class="secondary" style="width:100%">データを復元する</button>
+<p class="muted">復元すると現在の記録は置き換わるで。</p>
+</section>
+</main>
+<script>
+const prefectures=[
+"北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県",
+"茨城県","栃木県","群馬県","埼玉県","千葉県","東京都","神奈川県",
+"新潟県","富山県","石川県","福井県","山梨県","長野県","岐阜県",
+"静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県",
+"奈良県","和歌山県","鳥取県","島根県","岡山県","広島県","山口県",
+"徳島県","香川県","愛媛県","高知県","福岡県","佐賀県","長崎県",
+"熊本県","大分県","宮崎県","鹿児島県","沖縄県"
+];
+const $=id=>document.getElementById(id);
+const KEY="tabiMemoDataV1";
+let records=[];
+let editing=null;
+let filter="all";
+try{records=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(records))records=[]}catch(e){records=[]}
+function saveData(){localStorage.setItem(KEY,JSON.stringify(records));render()}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function init(){
+$("pref").innerHTML=prefectures.map(p=>`<option>${p}</option>`).join("");
+$("prefGrid").innerHTML=prefectures.map(p=>`<button class="pref" data-pref="${p}">${p}</button>`).join("");
+$("prefGrid").addEventListener("click",e=>{
+let b=e.target.closest("[data-pref]");if(!b)return;
+$("pref").value=b.dataset.pref;
+$("editor").scrollIntoView({behavior:"smooth"});
+});
+document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{
+filter=b.dataset.filter;
+document.querySelectorAll("[data-filter]").forEach(x=>{
+x.classList.toggle("active",x.dataset.filter===filter);
+x.classList.toggle("secondary",x.dataset.filter!==filter);
+});
+render();
+});
+$("saveBtn").onclick=saveRecord;
+$("cancelBtn").onclick=resetForm;
+$("search").oninput=render;
+$("backup").onclick=backup;
+$("restore").onclick=restore;
+render();
+}
+function saveRecord(){
+const place=$("place").value.trim();
+if(!place){alert("旅行先の名前を入力してな");return}
+const item={
+id:editing||Date.now().toString(),
+pref:$("pref").value,
+status:$("status").value,
+place,
+date:$("date").value,
+memo:$("memo").value.trim()
+};
+if(editing){
+const i=records.findIndex(r=>r.id===editing);
+if(i>=0)records[i]=item;
+}else records.push(item);
+resetForm();
+saveData();
+}
+function resetForm(){
+editing=null;
+$("formTitle").textContent="旅行を登録する";
+$("saveBtn").textContent="記録を保存する";
+$("cancelBtn").style.display="none";
+$("place").value="";
+$("date").value="";
+$("memo").value="";
+$("status").value="wish";
+}
+function editRecord(id){
+const r=records.find(x=>x.id===id);if(!r)return;
+editing=id;
+$("pref").value=r.pref;
+$("status").value=r.status;
+$("place").value=r.place;
+$("date").value=r.date||"";
+$("memo").value=r.memo||"";
+$("formTitle").textContent="記録を編集する";
+$("saveBtn").textContent="変更を保存する";
+$("cancelBtn").style.display="block";
+$("editor").scrollIntoView({behavior:"smooth"});
+}
+function deleteRecord(id){
+if(!confirm("この記録を削除するで。よろしい？"))return;
+records=records.filter(r=>r.id!==id);
+saveData();
+}
+function markVisited(id){
+const r=records.find(x=>x.id===id);if(!r)return;
+r.status="visited";
+saveData();
+}
+function render(){
+const visited=new Set(records.filter(r=>r.status==="visited").map(r=>r.pref));
+$("visitedCount").textContent=visited.size;
+$("wishCount").textContent=records.filter(r=>r.status==="wish").length;
+$("totalCount").textContent=records.length;
+document.querySelectorAll(".pref").forEach(b=>{
+b.classList.toggle("visited",visited.has(b.dataset.pref));
+});
+const q=$("search").value.trim().toLowerCase();
+const list=records.filter(r=>
+(filter==="all"||r.status===filter)&&
+[r.pref,r.place,r.memo].join(" ").toLowerCase().includes(q)
+);
+list.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+$("entries").innerHTML=list.length?list.map(r=>`
+<div class="entry">
+<h3>${esc(r.place)}</h3>
+<span class="tag ${r.status==="visited"?"done":""}">${r.status==="visited"?"行った":"行きたい"}</span>
+<span class="muted">${esc(r.pref)} ${r.date?"・"+esc(r.date):""}</span>
+${r.memo?`<p>${esc(r.memo)}</p>`:""}
+<div class="actions">
+${r.status==="wish"?`<button onclick="markVisited('${esc(r.id)}')">行ったに変更</button>`:""}
+<button class="secondary" onclick="editRecord('${esc(r.id)}')">編集</button>
+<button class="danger" onclick="deleteRecord('${esc(r.id)}')">削除</button>
+</div>
+</div>`).join(""):'<div class="empty">まだ記録がないで。旅行を登録してな。</div>';
+}
+function backup(){
+const blob=new Blob([JSON.stringify(records,null,2)],{type:"application/json"});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;a.download="tabi-memo-backup.json";a.click();
+URL.revokeObjectURL(url);
+}
+function restore(){
+const file=$("restoreFile").files[0];
+if(!file){alert("バックアップファイルを選んでな");return}
+if(!confirm("今ある記録を置き換えて復元するで。よろしい？"))return;
+const reader=new FileReader();
+reader.onload=()=>{
+try{
+const data=JSON.parse(reader.result);
+if(!Array.isArray(data)||!data.every(r=>r.pref&&r.place&&["wish","visited"].includes(r.status)))throw Error();
+records=data;saveData();alert("復元できたで！");
+}catch(e){alert("ファイルを読み込めんかった。正しいバックアップか確認してな。")}
+};
+reader.readAsText(file);
+}
+init();
+</script>
+</body>
+</html>
